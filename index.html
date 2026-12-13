@@ -102,6 +102,7 @@ header .btn.sec{background:transparent;color:#f4f1ea}
   <span id="actTxt"></span>
   <div class="row">
    <button class="btn sec" id="bCopy">Kopiraj spisak</button>
+   <button class="btn" id="bZip">Preuzmi zadržane (ZIP)</button>
    <button class="btn red" id="bDel">Obriši označene</button>
   </div>
  </div>
@@ -115,14 +116,14 @@ footer{padding:26px 0 40px;color:var(--mut);font-size:14px}
 </style>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="btn red" id="dlgOk">Obriši</button><button class="btn sec" id="dlgNo">Otkaži</button></div></dialog>
 
-<footer class="wrap">Kliknite na sliku da promenite šta se zadržava. Zelena = zadržava se (najveća rezolucija, pa PNG ispred JPG-a, pa najveći fajl). Crvena = briše se.</footer>
+<footer class="wrap">Kliknite na sliku da promenite šta se zadržava. Zelena = zadržava se (najveća rezolucija, pa PNG ispred JPG-a, pa najveći fajl). Crvena = briše se. „Preuzmi zadržane“ pravi ZIP sa svim slikama osim onih označenih za brisanje — zgodno na telefonu.</footer>
 
 <script>
 {
 const $=id=>document.getElementById(id);
 const EXT=/\.(jpe?g|png|gif|bmp|webp|tiff?|heic|heif|avif)$/i;
 const HEIC=/\.(heic|heif)$/i;
-let items=[],groups=[],folderMode=false;
+let items=[],groups=[],all=[],folderMode=false;
 
 const canFolder='showDirectoryPicker' in window;
 if(!canFolder){$('bFolder').hidden=true;$('modeHint').textContent='Ovaj browser ne može da briše fajlove direktno. Izaberite ili prevucite slike, pa dobijate spisak duplikata za brisanje. Za brisanje jednim klikom otvorite stranicu u Chrome-u ili Edge-u na računaru.'}
@@ -178,7 +179,7 @@ function progress(t,p){$('status').hidden=false;$('stTxt').textContent=t;$('stBa
 
 async function analyze(list){
  for(const it of items)if(it.th)URL.revokeObjectURL(it.th);
- items=[];groups=[];$('groups').innerHTML='';$('act').hidden=true;$('sum').hidden=true;
+ items=[];groups=[];all=list;$('groups').innerHTML='';$('act').hidden=true;$('sum').hidden=true;
  const bad=[];
  for(let i=0;i<list.length;i++){
   const e=list[i];
@@ -284,6 +285,48 @@ $('bCopy').onclick=async()=>{
  setTimeout(()=>$('bCopy').textContent='Kopiraj spisak',2000);
 };
 
+// ZIP bez kompresije (slike su već kompresovane) — bez spoljnih biblioteka
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+async function makeZip(entries,onp){
+ const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ const d=new Date(),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+ for(let i=0;i<entries.length;i++){
+  const {name,file}=entries[i],nm=enc.encode(name),crc=crc32(new Uint8Array(await file.arrayBuffer())),sz=file.size;
+  const h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+  h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);
+  h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+  parts.push(h.buffer,nm,file);
+  const c=new DataView(new ArrayBuffer(46));
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
+  c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);
+  c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cen.push(c.buffer,nm);
+  off+=30+nm.length+sz;
+  if(off>0xFFFFFFFF)throw new Error('ZIP može najviše 4 GB — izaberite manje slika');
+  onp(i+1,entries.length);
+ }
+ const cs=cen.reduce((s,x)=>s+(x.byteLength||x.length),0),e=new DataView(new ArrayBuffer(22));
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});
+}
+$('bZip').onclick=async()=>{
+ const del=new Set(groups.flat().filter(i=>i.st==='del').map(i=>i.path));
+ const keep=all.filter(e=>!del.has(e.path));
+ if(!keep.length)return;
+ const btn=$('bZip');btn.disabled=true;
+ try{
+  const used=new Set(),ent=[];
+  for(const e of keep){let n=e.path,k=1;while(used.has(n)){n=e.path.replace(/(\.[^.\/]*)?$/,`_${k++}$1`)}used.add(n);ent.push({name:n,file:e.file})}
+  const blob=await makeZip(ent,(i,n)=>progress(`Pravim ZIP: ${i} od ${n}`,i/n));
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='zadrzane-slike.zip';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  progress(`ZIP spreman: ${keep.length} slika, ${fmt(blob.size)}. Duplikati nisu ubačeni.`,1);
+ }catch(err){progress('Greška: '+err.message,0)}
+ btn.disabled=false;
+};
+
 $('bDel').onclick=()=>{
  const n=groups.flat().filter(i=>i.st==='del').length;
  $('dlgTxt').textContent=`Trajno obrisati ${n} fajlova sa diska? Ovo ne može da se poništi.`;
@@ -299,6 +342,7 @@ $('dlgOk').onclick=async()=>{
  }
  const gone=new Set(del.filter(i=>i.st==='del'));
  items=items.filter(i=>!gone.has(i));
+ const gp=new Set([...gone].map(i=>i.path));all=all.filter(e=>!gp.has(e.path));
  progress(`Obrisano ${ok} fajlova`+(err?`, ${err} nije moglo da se obriše`:'')+'.',1);
  regroup();
 };
