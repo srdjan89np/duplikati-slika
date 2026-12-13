@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duplikati slika</title>
+<meta name="description" content="Pronalazi duplikate slika i briše one lošijeg kvaliteta. Sve radi u vašem browseru, slike se nigde ne šalju.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#15171a);--card:light-dark(#fff,#1f2226);--ink:light-dark(#16181b,#eceae4);--mut:light-dark(#5d6168,#9aa0a8);--line:light-dark(#dcd7cc,#33373d);--acc:#e8401c;--ok:light-dark(#17794a,#4cc98a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.08;margin:0}
+button,input,label.btn{font:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:650;cursor:pointer}
+.btn.sec{background:transparent;color:var(--ink)}
+.btn.red{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#16181b;color:#f4f1ea;padding:42px 0 36px}
+header h1{font-size:clamp(34px,6vw,52px);letter-spacing:-.02em}
+header h1 span{color:var(--acc)}
+header p{max-width:62ch;color:#c9c6bf;margin:14px 0 0}
+.drop{margin-top:26px;border:2px dashed #555a61;border-radius:16px;padding:26px;display:grid;gap:16px}
+.drop.on{border-color:var(--acc);background:#22201e}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header .btn{background:#f4f1ea;color:#16181b;border-color:#f4f1ea}
+header .btn.sec{background:transparent;color:#f4f1ea}
+.hint{font-size:14px;color:#9aa0a8;margin:0}
+.opt{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:15px;color:#c9c6bf}
+.opt input[type=range]{width:160px;accent-color:var(--acc)}
+</style>
+<header>
+ <div class="wrap">
+  <h1>Duplikati <span>slika</span></h1>
+  <p>Pronalazi iste slike, i kad su smanjene, jače kompresovane ili u drugom formatu (JPG, PNG, HEIC…). Zadržava onu najboljeg kvaliteta, ostale briše. Sve se radi u vašem browseru, slike se nigde ne šalju.</p>
+  <div class="drop" id="drop">
+   <div class="row">
+    <button class="btn" id="bFolder">Izaberi folder</button>
+    <label class="btn sec" for="fIn">Izaberi slike</label>
+    <input id="fIn" type="file" accept="image/*,.heic,.heif" multiple hidden>
+   </div>
+   <p class="hint" id="modeHint">„Izaberi folder“ (Chrome ili Edge na računaru) omogućava i brisanje. Sa „Izaberi slike“ ili prevlačenjem dobijate spisak šta da obrišete.</p>
+   <div class="opt">
+    <label>Strogost poređenja <input type="range" id="prag" min="0" max="12" value="5"> <b id="pragV">5</b></label>
+    <label><input type="checkbox" id="pod" checked> uključi podfoldere</label>
+    <label><input type="checkbox" id="iste"> ne diraj potpuno iste kopije</label>
+   </div>
+  </div>
+ </div>
+</header>
+
+<style>
+#status{padding-block:22px 8px}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.sum b{display:block;font-size:30px;line-height:1.1}
+.sum span{font-size:14px;color:var(--mut)}
+.act{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:18px;z-index:5}
+.act .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+</style>
+<section class="wrap" id="status" hidden>
+ <div id="stTxt">Analiziram…</div>
+ <div class="bar"><i id="stBar"></i></div>
+ <div class="sum" id="sum" hidden>
+  <div><b id="sGr">0</b><span>grupa duplikata</span></div>
+  <div><b id="sDel">0</b><span>fajlova za brisanje</span></div>
+  <div><b id="sMb">0</b><span>oslobađa se</span></div>
+ </div>
+</section>
+
+<style>
+#groups{display:grid;gap:16px;padding:16px 0 30px}
+.g{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.g h2{font-size:15px;font-weight:600;color:var(--mut);margin-bottom:10px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.it{border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--bg);position:relative;text-align:start;padding:0;color:inherit;font:inherit}
+.it img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000}
+.it .tx{padding:8px 10px;font-size:13px;line-height:1.35}
+.it .nm{font-weight:600;overflow-wrap:anywhere}
+.it .mt{color:var(--mut)}
+.it .tag{position:absolute;top:8px;left:8px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;color:#fff;background:var(--acc);z-index:1}
+.it.keep{border-color:var(--ok)}
+.it.keep .tag{background:var(--ok);color:#fff}
+.it.del img{opacity:.55}
+.it.skip .tag{background:#6b7078}
+.empty{padding:30px 0;color:var(--mut)}
+</style>
+<main class="wrap"><div id="groups"></div></main>
+
+<div class="act" id="act" hidden>
+ <div class="wrap">
+  <span id="actTxt"></span>
+  <div class="row">
+   <button class="btn sec" id="bCopy">Kopiraj spisak</button>
+   <button class="btn red" id="bDel">Obriši označene</button>
+  </div>
+ </div>
+</div>
+
+<style>
+dialog{border:0;border-radius:16px;padding:24px;max-width:440px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#000a}
+dialog p{margin:0 0 18px}
+footer{padding:26px 0 40px;color:var(--mut);font-size:14px}
+</style>
+<dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="btn red" id="dlgOk">Obriši</button><button class="btn sec" id="dlgNo">Otkaži</button></div></dialog>
+
+<footer class="wrap">Kliknite na sliku da promenite šta se zadržava. Zelena = zadržava se (najveća rezolucija, pa PNG ispred JPG-a, pa najveći fajl). Crvena = briše se.</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const EXT=/\.(jpe?g|png|gif|bmp|webp|tiff?|heic|heif|avif)$/i;
+const HEIC=/\.(heic|heif)$/i;
+let items=[],groups=[],folderMode=false;
+
+const canFolder='showDirectoryPicker' in window;
+if(!canFolder){$('bFolder').hidden=true;$('modeHint').textContent='Ovaj browser ne može da briše fajlove direktno. Izaberite ili prevucite slike, pa dobijate spisak duplikata za brisanje. Za brisanje jednim klikom otvorite stranicu u Chrome-u ili Edge-u na računaru.'}
+
+$('prag').oninput=e=>{$('pragV').textContent=e.target.value;if(items.length)regroup()};
+$('iste').onchange=()=>{if(items.length)regroup()};
+
+function fmt(b){const u=['B','KB','MB','GB'];let i=0;while(b>=1024&&i<3){b/=1024;i++}return (i?b.toFixed(1):b)+' '+u[i]}
+
+let heicLib=null;
+function loadHeic(){
+ if(heicLib)return heicLib;
+ heicLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';s.onload=ok;s.onerror=()=>no(new Error('HEIC biblioteka nije učitana'));document.head.appendChild(s)});
+ return heicLib;
+}
+async function decode(file){
+ try{return await createImageBitmap(file,{imageOrientation:'from-image'})}
+ catch(e){
+  if(!HEIC.test(file.name))throw e;
+  await loadHeic();
+  let b=await heic2any({blob:file,toType:'image/jpeg',quality:.92});
+  if(Array.isArray(b))b=b[0];
+  return createImageBitmap(b);
+ }
+}
+
+// Otisak slike: siva slika 32x32 dobijena usrednjavanjem 128x128 (otporno na šum, kompresiju i promenu veličine)
+const hc=document.createElement('canvas');hc.width=128;hc.height=128;
+const hx=hc.getContext('2d',{willReadFrequently:true});
+hx.imageSmoothingQuality='high';
+function sig(bmp){
+ hx.clearRect(0,0,128,128);hx.fillStyle='#fff';hx.fillRect(0,0,128,128);
+ hx.drawImage(bmp,0,0,128,128);
+ const d=hx.getImageData(0,0,128,128).data,g=new Float32Array(1024),c=new Float32Array(64);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=(y*128+x)*4;g[(y>>2)*32+(x>>2)]+=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/16}
+ for(let y=0;y<32;y++)for(let x=0;x<32;x++)c[(y>>2)*8+(x>>2)]+=g[y*32+x]/16;
+ return {g,c};
+}
+function mad(a,b,lim){let s=0;const n=a.length,L=lim*n;for(let i=0;i<n;i++){s+=Math.abs(a[i]-b[i]);if(s>L)return Infinity}return s/n}
+async function sha(file){
+ try{const h=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return null}
+}
+
+const tc=document.createElement('canvas'),tx=tc.getContext('2d');
+function thumb(bmp){
+ const r=Math.min(1,320/Math.max(bmp.width,bmp.height));
+ tc.width=Math.max(1,Math.round(bmp.width*r));tc.height=Math.max(1,Math.round(bmp.height*r));
+ tx.drawImage(bmp,0,0,tc.width,tc.height);
+ return new Promise(ok=>tc.toBlob(b=>ok(URL.createObjectURL(b)),'image/jpeg',.8));
+}
+
+function progress(t,p){$('status').hidden=false;$('stTxt').textContent=t;$('stBar').style.width=(p*100)+'%'}
+
+async function analyze(list){
+ for(const it of items)if(it.th)URL.revokeObjectURL(it.th);
+ items=[];groups=[];$('groups').innerHTML='';$('act').hidden=true;$('sum').hidden=true;
+ const bad=[];
+ for(let i=0;i<list.length;i++){
+  const e=list[i];
+  progress(`Analiziram ${i+1} od ${list.length}: ${e.path}`,i/list.length);
+  const sh=await sha(e.file);
+  try{
+   const bmp=await decode(e.file);
+   items.push({...e,w:bmp.width,h:bmp.height,ar:bmp.width/bmp.height,size:e.file.size,sha:sh,sig:sig(bmp),th:await thumb(bmp)});
+   bmp.close&&bmp.close();
+  }catch(err){
+   if(sh)items.push({...e,w:0,h:0,ar:0,size:e.file.size,sha:sh,sig:null,th:''});
+   else bad.push(e.path);
+  }
+ }
+ progress(`Analizirano ${items.length} slika`+(bad.length?`, preskočeno ${bad.length} (ne mogu da se otvore)`:'')+'.',1);
+ regroup();
+}
+
+function regroup(){
+ const prag=+$('prag').value,n=items.length,p=[...Array(n).keys()];
+ const f=i=>{while(p[i]!==i){p[i]=p[p[i]];i=p[i]}return i};
+ const u=(i,j)=>{const a=f(i),b=f(j);if(a!==b)p[b]=a};
+ // 1) potpuno isti fajlovi (isti sadržaj bajt po bajt) — uvek duplikati
+ const bySha=new Map();
+ items.forEach((it,i)=>{if(!it.sha)return;if(bySha.has(it.sha))u(bySha.get(it.sha),i);else bySha.set(it.sha,i)});
+ // 2) vizuelno iste slike
+ const T=1.5+prag*.7;
+ for(let i=0;i<n;i++){const A=items[i];if(!A.sig)continue;
+  for(let j=i+1;j<n;j++){const B=items[j];if(!B.sig||f(i)===f(j))continue;
+   if(Math.abs(A.ar-B.ar)>.03*Math.max(A.ar,B.ar))continue;
+   if(mad(A.sig.c,B.sig.c,T*1.5)>T*1.5)continue;
+   if(mad(A.sig.g,B.sig.g,T)<=T)u(i,j);
+  }}
+ const m=new Map();
+ for(let i=0;i<n;i++){const r=f(i);if(!m.has(r))m.set(r,[]);m.get(r).push(items[i])}
+ // kvalitet: rezolucija, pa format bez gubitaka (PNG/TIFF/BMP), pa veći fajl, pa kraće ime (original, ne "kopija (1)")
+ const LL=/\.(png|tiff?|bmp)$/i;
+ const q=it=>[it.w*it.h,LL.test(it.name)?1:0,it.size,-it.name.length];
+ const cmp=(a,b)=>{const x=q(a),y=q(b);for(let i=0;i<4;i++)if(x[i]!==y[i])return y[i]-x[i];return 0};
+ groups=[...m.values()].filter(g=>g.length>1).map(g=>{
+  g.sort(cmp);
+  const same=it=>it.w*it.h===g[0].w*g[0].h&&it.size===g[0].size;
+  g.forEach((it,i)=>it.st=i===0?'keep':($('iste').checked&&same(it)?'skip':'del'));
+  return g;
+ });
+ render();
+}
+
+function groupSame(g,it){return !!it.sha&&g.some(x=>x!==it&&x.sha===it.sha)}
+function render(){
+ const box=$('groups');
+ if(!groups.length){box.innerHTML='<p class="empty">Nema duplikata. Ako ih ipak ima, pomerite „Strogost poređenja“ udesno.</p>';$('act').hidden=true;$('sum').hidden=true;return}
+ box.innerHTML='';
+ groups.forEach((g,gi)=>{
+  const el=document.createElement('section');el.className='g';
+  const h=document.createElement('h2');h.textContent=`Grupa ${gi+1} · ${g.length} slike`;el.appendChild(h);
+  const wr=document.createElement('div');wr.className='items';
+  g.forEach(it=>{
+   const b=document.createElement('button');b.type='button';b.className='it '+it.st;
+   b.innerHTML='<span class="tag"></span><img alt=""><div class="tx"><div class="nm"></div><div class="mt"></div></div>';
+   b.querySelector('.tag').textContent=it.st==='keep'?'Zadržavam':it.st==='del'?'Brišem':'Ne diram';
+   b.querySelector('img').src=it.th;
+   b.querySelector('.nm').textContent=it.path;
+   b.querySelector('.mt').textContent=(it.w?`${it.w}×${it.h} · `:'')+fmt(it.size)+(groupSame(g,it)?' · isti fajl':'');
+   b.onclick=()=>{g.forEach(x=>{if(x.st==='keep')x.st='del'});it.st='keep';render()};
+   wr.appendChild(b);
+  });
+  el.appendChild(wr);box.appendChild(el);
+ });
+ const del=groups.flat().filter(i=>i.st==='del');
+ $('sum').hidden=false;$('sGr').textContent=groups.length;$('sDel').textContent=del.length;$('sMb').textContent=fmt(del.reduce((s,i)=>s+i.size,0));
+ $('act').hidden=false;$('bDel').hidden=!folderMode;$('bDel').disabled=!del.length;
+ $('actTxt').textContent=folderMode?`${del.length} označeno za brisanje`:`${del.length} za brisanje — kopirajte spisak i obrišite ih ručno`;
+}
+
+async function walk(dir,base,deep,out){
+ for await(const h of dir.values()){
+  if(h.kind==='file'&&EXT.test(h.name))out.push({file:await h.getFile(),name:h.name,path:base+h.name,dir});
+  else if(h.kind==='directory'&&deep&&h.name!=='_duplikati'&&!h.name.startsWith('.'))await walk(h,base+h.name+'/',deep,out);
+ }
+ return out;
+}
+
+$('bFolder').onclick=async()=>{
+ let d;
+ try{d=await showDirectoryPicker({mode:'readwrite'})}catch(e){return}
+ folderMode=true;progress('Čitam folder…',0);
+ analyze(await walk(d,'',$('pod').checked,[]));
+};
+function fromFiles(fl){
+ folderMode=false;
+ analyze([...fl].filter(f=>EXT.test(f.name)||f.type.startsWith('image/')).map(f=>({file:f,name:f.name,path:f.webkitRelativePath||f.name})));
+}
+$('fIn').onchange=e=>{if(e.target.files.length)fromFiles(e.target.files);e.target.value=''};
+const dz=$('drop');
+['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)dz.classList.remove('on')}));
+addEventListener('drop',e=>{if(e.dataTransfer.files.length)fromFiles(e.dataTransfer.files)});
+
+$('bCopy').onclick=async()=>{
+ const t=groups.flat().filter(i=>i.st==='del').map(i=>i.path).join('\n');
+ try{await navigator.clipboard.writeText(t);$('bCopy').textContent='Kopirano ✓'}catch(e){$('bCopy').textContent='Kopiranje nije uspelo'}
+ setTimeout(()=>$('bCopy').textContent='Kopiraj spisak',2000);
+};
+
+$('bDel').onclick=()=>{
+ const n=groups.flat().filter(i=>i.st==='del').length;
+ $('dlgTxt').textContent=`Trajno obrisati ${n} fajlova sa diska? Ovo ne može da se poništi.`;
+ $('dlg').showModal();
+};
+$('dlgNo').onclick=()=>$('dlg').close();
+$('dlgOk').onclick=async()=>{
+ $('dlg').close();
+ const del=groups.flat().filter(i=>i.st==='del');let ok=0,err=0;
+ for(let i=0;i<del.length;i++){
+  progress(`Brišem ${i+1} od ${del.length}`,i/del.length);
+  try{await del[i].dir.removeEntry(del[i].name);ok++;URL.revokeObjectURL(del[i].th)}catch(e){err++;del[i].st='skip'}
+ }
+ const gone=new Set(del.filter(i=>i.st==='del'));
+ items=items.filter(i=>!gone.has(i));
+ progress(`Obrisano ${ok} fajlova`+(err?`, ${err} nije moglo da se obriše`:'')+'.',1);
+ regroup();
+};
+}
+</script>
+</body>
+</html>
