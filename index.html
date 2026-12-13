@@ -34,6 +34,8 @@ header p{max-width:62ch;color:#c9c6bf;margin:14px 0 0}
 header .btn{background:#f4f1ea;color:#16181b;border-color:#f4f1ea}
 header .btn.sec{background:transparent;color:#f4f1ea}
 .hint{font-size:14px;color:#9aa0a8;margin:0}
+.note{margin:0;font-size:15px;line-height:1.5;color:#e9e5dd;background:#26292d;border-radius:10px;padding:12px 14px}
+.warnb{background:#5a1f12}
 .opt{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:15px;color:#c9c6bf}
 .opt input[type=range]{width:160px;accent-color:var(--acc)}
 </style>
@@ -48,6 +50,8 @@ header .btn.sec{background:transparent;color:#f4f1ea}
     <input id="fIn" type="file" accept="image/*,.heic,.heif" multiple hidden>
    </div>
    <p class="hint" id="modeHint">„Izaberi folder“ (Chrome ili Edge na računaru) omogućava i brisanje. Sa „Izaberi slike“ ili prevlačenjem dobijate spisak šta da obrišete.<br>Windows: ako Chrome javi da folder „sadrži sistemske fajlove“ (Dokumenti, Preuzimanja, Desktop), izaberite folder <b>unutar</b> njega, npr. Preuzimanja\Slike.</p>
+   <p class="note" id="mob" hidden><b>Na telefonu:</b> browser nema dozvolu da briše slike iz galerije, ni na Android-u ni na iPhone-u. Uradite ovako: izaberite slike → <b>Preuzmi zadržane (ZIP)</b> → <b>Sačuvaj ZIP</b>, pa onda obrišite stare slike u galeriji. Ili kopirajte spisak i obrišite samo duplikate (vidi Uputstvo).</p>
+   <p class="note warnb" id="inapp" hidden><b>Otvorili ste stranicu u ugrađenom browseru aplikacije</b> (Viber, Facebook, Instagram…), gde preuzimanje ne radi. Otvorite je u Chrome-u ili Safari-ju: meni <b>⋮</b> ili <b>…</b> → „Otvori u browseru“.</p>
    <div class="opt">
     <label>Strogost poređenja <input type="range" id="prag" min="0" max="12" value="5"> <b id="pragV">5</b></label>
     <label><input type="checkbox" id="pod" checked> uključi podfoldere</label>
@@ -112,8 +116,11 @@ header .btn.sec{background:transparent;color:#f4f1ea}
 dialog{border:0;border-radius:16px;padding:24px;max-width:440px;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#000a}
 dialog p{margin:0 0 18px}
+dialog .zh{margin:16px 0 0;font-size:14px;color:var(--mut)}
+a.btn{text-decoration:none}
 footer{padding:26px 0 40px;color:var(--mut);font-size:14px}
 </style>
+<dialog id="zdlg"><p id="zTxt"></p><div class="row"><a class="btn red" id="zLink" href="#" download="zadrzane-slike.zip">Sačuvaj ZIP</a><button class="btn sec" id="zShare" hidden>Podeli / sačuvaj slike</button><button class="btn sec" id="zClose">Zatvori</button></div><p class="zh">Na telefonu ZIP stiže u „Preuzimanja“ (Downloads). „Podeli“ šalje same slike, npr. u Google Photos, Drive ili Fajlove.</p></dialog>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="btn red" id="dlgOk">Obriši</button><button class="btn sec" id="dlgNo">Otkaži</button></div></dialog>
 
 <style>
@@ -176,7 +183,10 @@ const HEIC=/\.(heic|heif)$/i;
 let items=[],groups=[],all=[],folderMode=false;
 
 const canFolder='showDirectoryPicker' in window;
-if(!canFolder){$('bFolder').hidden=true;$('modeHint').textContent='Ovaj browser ne može da briše fajlove direktno. Izaberite ili prevucite slike, pa dobijate spisak duplikata za brisanje. Za brisanje jednim klikom otvorite stranicu u Chrome-u ili Edge-u na računaru.'}
+const ua=navigator.userAgent,phone=/Android|iPhone|iPad|iPod/i.test(ua)||(navigator.maxTouchPoints>1&&/Mac/.test(ua));
+if(phone){$('mob').hidden=false;$('bFolder').hidden=true;$('modeHint').hidden=true}
+if(/; wv\)|FBAN|FBAV|Instagram|Viber|Line\/|Snapchat|TikTok|musical_ly/i.test(ua))$('inapp').hidden=false;
+if(!canFolder&&!phone){$('bFolder').hidden=true;$('modeHint').textContent='Ovaj browser ne može da briše fajlove direktno. Izaberite ili prevucite slike, pa dobijate spisak duplikata za brisanje. Za brisanje jednim klikom otvorite stranicu u Chrome-u ili Edge-u na računaru.'}
 
 $('prag').oninput=e=>{$('pragV').textContent=e.target.value;if(items.length)regroup()};
 $('iste').onchange=()=>{if(items.length)regroup()};
@@ -377,11 +387,24 @@ $('bZip').onclick=async()=>{
   const used=new Set(),ent=[];
   for(const e of keep){let n=e.path,k=1;while(used.has(n)){n=e.path.replace(/(\.[^.\/]*)?$/,`_${k++}$1`)}used.add(n);ent.push({name:n,file:e.file})}
   const blob=await makeZip(ent,(i,n)=>progress(`Pravim ZIP: ${i} od ${n}`,i/n));
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='zadrzane-slike.zip';document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-  progress(`ZIP spreman: ${keep.length} slika, ${fmt(blob.size)}. Duplikati nisu ubačeni.`,1);
+  const a=$('zLink');if(a.href.startsWith('blob:'))URL.revokeObjectURL(a.href);
+  a.href=URL.createObjectURL(blob);
+  zipKeep=keep.map(e=>e.file);
+  $('zTxt').textContent=`ZIP je spreman: ${keep.length} slika, ${fmt(blob.size)}. Duplikati nisu ubačeni.`;
+  const sf=zipKeep.length<=100&&navigator.canShare&&navigator.canShare({files:zipKeep.slice(0,1)});
+  $('zShare').hidden=!sf;
+  progress(`ZIP spreman: ${keep.length} slika, ${fmt(blob.size)}.`,1);
+  $('zdlg').showModal();
  }catch(err){progress('Greška: '+err.message,0)}
  btn.disabled=false;
+};
+
+let zipKeep=[];
+$('zLink').onclick=()=>setTimeout(()=>$('zdlg').close(),300);
+$('zClose').onclick=()=>$('zdlg').close();
+$('zShare').onclick=async()=>{
+ try{await navigator.share({files:zipKeep,title:'Slike bez duplikata'});$('zdlg').close()}
+ catch(e){if(e.name!=='AbortError')$('zTxt').textContent='Deljenje nije uspelo ('+e.message+'). Probajte „Sačuvaj ZIP“.'}
 };
 
 $('bDel').onclick=()=>{
