@@ -99,7 +99,7 @@ header .btn.sec{background:transparent;color:#f4f1ea}
 
 <div class="act" id="act" hidden>
  <div class="wrap">
-  <span id="actTxt"></span>
+  <span><span id="actTxt"></span> <a href="#pomoc" id="aPomoc">Uputstvo</a></span>
   <div class="row">
    <button class="btn sec" id="bCopy">Kopiraj spisak</button>
    <button class="btn" id="bZip">Preuzmi zadržane (ZIP)</button>
@@ -115,6 +115,56 @@ dialog p{margin:0 0 18px}
 footer{padding:26px 0 40px;color:var(--mut);font-size:14px}
 </style>
 <dialog id="dlg"><p id="dlgTxt"></p><div class="row"><button class="btn red" id="dlgOk">Obriši</button><button class="btn sec" id="dlgNo">Otkaži</button></div></dialog>
+
+<style>
+#pomoc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 18px;margin:8px auto 0}
+#pomoc summary{cursor:pointer;font-weight:650;padding:12px 0;min-height:44px}
+#pomoc h3{font-size:16px;margin:18px 0 6px}
+#pomoc ol{padding-left:22px;margin:0}
+#pomoc li{margin:4px 0}
+#pomoc p{margin:6px 0;color:var(--mut)}
+.cmd{display:flex;gap:8px;align-items:stretch;margin:6px 0 4px;flex-wrap:wrap}
+.cmd code{flex:1 1 260px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:14px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.cmd button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.warn{color:var(--acc)!important;font-weight:600}
+</style>
+<section class="wrap"><details id="pomoc">
+ <summary>Uputstvo: šta da radim sa „Kopiraj spisak“?</summary>
+ <p>„Kopiraj spisak“ kopira imena svih slika označenih crvenom („Brišem“), svako u svom redu. Koristite ga kad stranica ne može sama da briše (telefon, Firefox, Safari, ili kad ste birali slike umesto foldera).</p>
+
+ <h3>Na telefonu</h3>
+ <ol>
+  <li>Kliknite <b>Kopiraj spisak</b>.</li>
+  <li>Otvorite <b>Beleške</b> (Keep, Notes…), dugo pritisnite i izaberite <b>Nalepi</b>, da spisak imate pred sobom.</li>
+  <li>Otvorite aplikaciju <b>Fajlovi</b> (Moji fajlovi, Files), u pretragu ukucajte ime iz spiska i obrišite tu sliku. Ponovite za svako ime.</li>
+ </ol>
+ <p>Brže na telefonu: kliknite <b>Preuzmi zadržane (ZIP)</b> — dobijate sve slike bez duplikata, pa stari folder možete da obrišete ceo.</p>
+
+ <h3>Na Windows računaru — ručno</h3>
+ <ol>
+  <li>Kliknite <b>Kopiraj spisak</b> i nalepite ga u Notepad (Ctrl+V).</li>
+  <li>U File Explorer-u otvorite folder sa slikama, ukucajte ime u polje za pretragu gore desno i obrišite pronađenu sliku.</li>
+ </ol>
+
+ <h3>Na Windows računaru — sve odjednom</h3>
+ <ol>
+  <li>Kliknite <b>Kopiraj komandu</b> ispod — spisak slika je već u njoj.</li>
+  <li>U File Explorer-u otvorite <b>isti folder</b> koji ste izabrali na stranici, kliknite u adresnu traku, ukucajte <b>powershell</b> i pritisnite Enter.</li>
+  <li>U prozor koji se otvori nalepite komandu (desni klik) i pritisnite Enter.</li>
+ </ol>
+ <div class="cmd"><code id="cWin">Prvo izaberite slike — ovde će se pojaviti komanda sa spiskom.</code><button type="button" data-c="cWin">Kopiraj komandu</button></div>
+ <p class="warn">Pažnja: fajlovi se brišu trajno, ne idu u Korpu.</p>
+
+ <h3>Na Mac-u — sve odjednom</h3>
+ <ol>
+  <li>Otvorite <b>Terminal</b>, ukucajte <b>cd </b> (sa razmakom), prevucite folder sa slikama u prozor i pritisnite Enter.</li>
+  <li>Kliknite <b>Kopiraj komandu</b> ispod, nalepite je u Terminal (Cmd+V) i pritisnite Enter — slike idu u Korpu (Trash).</li>
+ </ol>
+ <div class="cmd"><code id="cMac">Prvo izaberite slike — ovde će se pojaviti komanda sa spiskom.</code><button type="button" data-c="cMac">Kopiraj komandu</button></div>
+
+ <h3>Najlakše</h3>
+ <p>Na računaru otvorite stranicu u <b>Chrome-u ili Edge-u</b> i kliknite <b>Izaberi folder</b>. Tada se pojavljuje dugme <b>Obriši označene</b> i spisak vam ne treba.</p>
+</details></section>
 
 <footer class="wrap">Kliknite na sliku da promenite šta se zadržava. Zelena = zadržava se (najveća rezolucija, pa PNG ispred JPG-a, pa najveći fajl). Crvena = briše se. „Preuzmi zadržane“ pravi ZIP sa svim slikama osim onih označenih za brisanje — zgodno na telefonu.</footer>
 
@@ -250,6 +300,9 @@ function render(){
   el.appendChild(wr);box.appendChild(el);
  });
  const del=groups.flat().filter(i=>i.st==='del');
+ const ps=x=>"'"+x.replace(/'/g,"''")+"'",sh=x=>"'"+x.replace(/'/g,"'\\''")+"'";
+ $('cWin').textContent=del.length?del.map(i=>ps(i.path.replace(/\//g,'\\'))).join(', ')+' | ForEach-Object { Remove-Item -LiteralPath $_ -Verbose }':'Nema slika za brisanje.';
+ $('cMac').textContent=del.length?'for f in '+del.map(i=>sh(i.path)).join(' ')+'; do mv -v "$f" ~/.Trash/; done':'Nema slika za brisanje.';
  $('sum').hidden=false;$('sGr').textContent=groups.length;$('sDel').textContent=del.length;$('sMb').textContent=fmt(del.reduce((s,i)=>s+i.size,0));
  $('act').hidden=false;$('bDel').hidden=!folderMode;$('bDel').disabled=!del.length;
  $('actTxt').textContent=folderMode?`${del.length} označeno za brisanje`:`${del.length} za brisanje — kopirajte spisak i obrišite ih ručno`;
@@ -279,9 +332,13 @@ const dz=$('drop');
 ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)dz.classList.remove('on')}));
 addEventListener('drop',e=>{if(e.dataTransfer.files.length)fromFiles(e.dataTransfer.files)});
 
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{
+ try{await navigator.clipboard.writeText($(b.dataset.c).textContent);b.textContent='Kopirano ✓'}catch(e){b.textContent='Označite i kopirajte ručno'}
+ setTimeout(()=>b.textContent='Kopiraj komandu',2000);
+});
 $('bCopy').onclick=async()=>{
  const t=groups.flat().filter(i=>i.st==='del').map(i=>i.path).join('\n');
- try{await navigator.clipboard.writeText(t);$('bCopy').textContent='Kopirano ✓'}catch(e){$('bCopy').textContent='Kopiranje nije uspelo'}
+ try{await navigator.clipboard.writeText(t);$('bCopy').textContent='Kopirano ✓';$('pomoc').open=true;progress(`Spisak (${t.split('\n').length} imena) je kopiran. Uputstvo šta dalje je otvoreno ispod slika.`,1)}catch(e){$('bCopy').textContent='Kopiranje nije uspelo'}
  setTimeout(()=>$('bCopy').textContent='Kopiraj spisak',2000);
 };
 
@@ -332,6 +389,7 @@ $('bDel').onclick=()=>{
  $('dlgTxt').textContent=`Trajno obrisati ${n} fajlova sa diska? Ovo ne može da se poništi.`;
  $('dlg').showModal();
 };
+$('aPomoc').onclick=()=>{$('pomoc').open=true};
 $('dlgNo').onclick=()=>$('dlg').close();
 $('dlgOk').onclick=async()=>{
  $('dlg').close();
