@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Duplikati" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#16181B</item>
+        <item name="android:statusBarColor">#16181B</item>
+        <item name="android:navigationBarColor">#16181B</item>
+    </style>
+</resources>
