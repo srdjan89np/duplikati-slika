@@ -85,9 +85,15 @@ header .btn.sec{background:transparent;color:#f4f1ea}
 <style>
 #groups{display:grid;gap:16px;padding:16px 0 30px}
 .g{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.g h2{font-size:15px;font-weight:600;color:var(--mut);margin-bottom:10px}
-.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.it{border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--bg);position:relative;text-align:start;padding:0;color:inherit;font:inherit}
+.gh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.g h2{font-size:15px;font-weight:600;color:var(--mut)}
+.g h2.wn{color:var(--acc)}
+.gb{display:flex;gap:8px;flex-wrap:wrap}
+.gb button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.gb button:disabled{opacity:.4;cursor:default}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+@media(max-width:600px){.items{gap:8px}.it .tx{padding:6px 8px;font-size:12px}.act{padding:8px 0}.act .wrap{gap:8px}.act .row{gap:8px}.act .btn{min-height:42px;padding:0 12px;font-size:15px}#actTxt{font-size:14px}}
+.it{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--bg);position:relative;text-align:start;padding:0;color:inherit;font:inherit}
 .it img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000}
 .it .tx{padding:8px 10px;font-size:13px;line-height:1.35}
 .it .nm{font-weight:600;overflow-wrap:anywhere}
@@ -173,7 +179,7 @@ footer{padding:26px 0 40px;color:var(--mut);font-size:14px}
  <p>Na računaru otvorite stranicu u <b>Chrome-u ili Edge-u</b> i kliknite <b>Izaberi folder</b>. Tada se pojavljuje dugme <b>Obriši označene</b> i spisak vam ne treba.</p>
 </details></section>
 
-<footer class="wrap">Kliknite na sliku da promenite šta se zadržava. Zelena = zadržava se (najveća rezolucija, pa PNG ispred JPG-a, pa najveći fajl). Crvena = briše se. „Preuzmi zadržane“ pravi ZIP sa svim slikama osim onih označenih za brisanje — zgodno na telefonu.</footer>
+<footer class="wrap">Dodirnite sliku da je zadržite ili obrišete — u grupi možete zadržati i više slika, ili sve („Zadrži sve“). Zelena = zadržava se (najveća rezolucija, pa PNG ispred JPG-a, pa najveći fajl). Crvena = briše se. „Preuzmi zadržane“ pravi ZIP sa svim slikama osim onih označenih za brisanje — zgodno na telefonu.</footer>
 
 <script>
 {
@@ -295,7 +301,15 @@ function render(){
  box.innerHTML='';
  groups.forEach((g,gi)=>{
   const el=document.createElement('section');el.className='g';
-  const h=document.createElement('h2');h.textContent=`Grupa ${gi+1} · ${g.length} slike`;el.appendChild(h);
+  const kept=g.filter(x=>x.st!=='del').length;
+  const hd=document.createElement('div');hd.className='gh';
+  const h=document.createElement('h2');h.textContent=`Grupa ${gi+1} · ${g.length} slike · zadržavam ${kept}`;hd.appendChild(h);
+  const bx=document.createElement('div');bx.className='gb';
+  const ba=document.createElement('button');ba.type='button';ba.textContent='Zadrži sve';ba.disabled=kept===g.length;
+  ba.onclick=()=>{g.forEach(x=>{if(x.st==='del')x.st='keep'});render()};
+  const bb=document.createElement('button');bb.type='button';bb.textContent='Samo najbolja';bb.disabled=kept===1&&g[0].st!=='del';
+  bb.onclick=()=>{g.forEach((x,i)=>x.st=i===0?'keep':'del');render()};
+  bx.append(ba,bb);hd.appendChild(bx);el.appendChild(hd);
   const wr=document.createElement('div');wr.className='items';
   g.forEach(it=>{
    const b=document.createElement('button');b.type='button';b.className='it '+it.st;
@@ -303,8 +317,14 @@ function render(){
    b.querySelector('.tag').textContent=it.st==='keep'?'Zadržavam':it.st==='del'?'Brišem':'Ne diram';
    b.querySelector('img').src=it.th;
    b.querySelector('.nm').textContent=it.path;
-   b.querySelector('.mt').textContent=(it.w?`${it.w}×${it.h} · `:'')+fmt(it.size)+(groupSame(g,it)?' · isti fajl':'');
-   b.onclick=()=>{g.forEach(x=>{if(x.st==='keep')x.st='del'});it.st='keep';render()};
+   b.querySelector('.mt').textContent=(it===g[0]?'★ najbolja · ':'')+(it.w?`${it.w}×${it.h} · `:'')+fmt(it.size)+(groupSame(g,it)?' · isti fajl':'');
+   b.title=it.st==='del'?'Dodirnite da zadržite ovu sliku':'Dodirnite da obrišete ovu sliku';
+   b.setAttribute('aria-pressed',it.st!=='del');
+   b.onclick=()=>{
+    if(it.st==='del'){it.st='keep';render();return}
+    if(g.filter(x=>x.st!=='del').length<=1){h.textContent=`Grupa ${gi+1} · bar jedna slika mora da ostane`;h.classList.add('wn');return}
+    it.st='del';render();
+   };
    wr.appendChild(b);
   });
   el.appendChild(wr);box.appendChild(el);
