@@ -152,19 +152,22 @@ object Dupes {
         0 to 0
     }
 
-    fun sha256(ctx: Context, uri: Uri): String? = try {
-        val md = MessageDigest.getInstance("SHA-256")
-        ctx.contentResolver.openInputStream(uri)?.use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val r = input.read(buf)
-                if (r < 0) break
-                md.update(buf, 0, r)
+    fun sha256(ctx: Context, uri: Uri): String? {
+        return try {
+            val md = MessageDigest.getInstance("SHA-256")
+            val input = ctx.contentResolver.openInputStream(uri) ?: return null
+            input.use {
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val r = it.read(buf)
+                    if (r < 0) break
+                    md.update(buf, 0, r)
+                }
             }
-        } ?: return null
-        md.digest().joinToString("") { "%02x".format(it) }
-    } catch (e: Exception) {
-        null
+            md.digest().joinToString("") { b -> "%02x".format(b) }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     fun fmt(b: Long): String {
