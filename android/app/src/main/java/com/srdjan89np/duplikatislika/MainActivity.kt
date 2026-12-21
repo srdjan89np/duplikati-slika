@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -384,14 +385,13 @@ fun Cell(it: Item, best: Boolean, same: Boolean, modifier: Modifier, onClick: ()
     Column(
         modifier.clip(shape).border(2.dp, if (it.keep) Keep else Line, shape).background(Paper).clickable(onClick = onClick),
     ) {
-        Box {
-            Thumb(it.p.uri, Modifier.fillMaxWidth().aspectRatio(4f / 3f), if (it.keep) 1f else .5f)
-            Text(
-                if (it.keep) "Zadržavam" else "Brišem",
-                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(6.dp).background(if (it.keep) Keep else Accent, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
-            )
-        }
+        Text(
+            if (it.keep) "Zadržavam" else "Brišem",
+            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().background(if (it.keep) Keep else Accent).padding(vertical = 5.dp),
+        )
+        Thumb(it.p.uri, Modifier.fillMaxWidth().aspectRatio(4f / 3f), if (it.keep) 1f else .5f)
         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Text(it.p.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val meta = buildString {
